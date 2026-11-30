@@ -28,6 +28,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The kind of image the spaces were captured as: with the Dock in it, or without.
     private var capturedWithDock: Bool?
 
+    /// True while another app has the three-finger swipe. Interspace then stands aside: it does not take
+    /// the swipe, and its gesture tap does not swallow the Space switches that app posts to the Dock.
+    ///
+    /// Another app sets it with the distributed notification `standAsideNotification`, with `["active": true]`
+    /// when its gesture starts and `["active": false]` when it is done.
+    private var standingAside = false
+    /// Ends `standingAside` if the other app never says it is done, for example after a crash.
+    private var standAsideTimeout: Timer?
+    static let standAsideNotification = Notification.Name("com.cnrad.interspace.standAside")
+    private static let standAsideMaxDuration: TimeInterval = 15
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The notice comes before the value changes, so read it one step later.
         settingsObserver = settings.objectWillChange.sink { [weak self] _ in
@@ -69,6 +80,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = AXIsProcessTrustedWithOptions(prompt)
         if !CGPreflightScreenCaptureAccess() {
             CGRequestScreenCaptureAccess()
+        }
+
+        DistributedNotificationCenter.default().addObserver(
+            forName: Self.standAsideNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let self else { return }
+            self.standingAside = note.userInfo?["active"] as? Bool ?? false
+            log.notice("stand aside for another app: \(self.standingAside)")
+            self.standAsideTimeout?.invalidate()
+            self.standAsideTimeout = nil
+            if self.standingAside {
+                self.standAsideTimeout = Timer.scheduledTimer(withTimeInterval: Self.standAsideMaxDuration, repeats: false) { [weak self] _ in
+                    self?.standingAside = false
+                    self?.evaluate()
+                }
+            }
+            self.evaluate()
         }
 
         evaluate()
@@ -114,7 +142,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             log.notice("\(status, privacy: .public)")
         }
 
-        controller.isEnabled = active
+        // Off while another app has the swipe: this also ends a gesture of ours that it caught.
+        controller.isEnabled = active && !standingAside
         // The images of the other spaces are of the wrong kind after this setting changes. Capture them again.
         if capturedWithDock != settings.dockMovesWithSpace {
             capturedWithDock = settings.dockMovesWithSpace
@@ -127,7 +156,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.controller.captureAllSpaces()
             }
         }
-        ds_tap_set_suppress(active)
+        // On macOS 27 the switches other apps post reach this tap as if they came from the trackpad,
+        // so it would swallow them too.
+        ds_tap_set_suppress(active && !standingAside)
         // The keyboard shortcuts get the same transition as the swipe. Read again each time: the user can
         // change the shortcuts in System Settings.
         SpaceShortcuts.update(enabled: active && keyTapInstalled)
