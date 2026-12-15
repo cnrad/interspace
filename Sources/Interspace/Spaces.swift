@@ -1,4 +1,5 @@
 import AppKit
+import CDockSwipe
 
 /// The ordered spaces of one display.
 struct SpaceLayout {
@@ -60,6 +61,19 @@ enum Spaces {
         mainConnection != nil && copyManagedDisplaySpaces != nil
     }
 
+    static var canJumpDirectly: Bool {
+        ds_skylight_jump_available()
+    }
+
+    static func jump(to target: UInt64, in layout: SpaceLayout) -> Bool {
+        let others = layout.spaceIDs.filter { $0 != target }
+        return layout.displayUUID.withCString { uuid in
+            others.withUnsafeBufferPointer { buffer in
+                ds_skylight_jump_to_space(uuid, target, buffer.baseAddress, buffer.count)
+            }
+        }
+    }
+
     static func layout(for screen: NSScreen) -> SpaceLayout? {
         guard let mainConnection, let copyManagedDisplaySpaces else { return nil }
         let connection = mainConnection()
@@ -70,9 +84,10 @@ enum Spaces {
 
         let uuid = displayUUID(for: screen)
         // With "Displays have separate Spaces" off there is one entry, named "Main".
-        let entry = displays.first { ($0["Display Identifier"] as? String) == uuid } ?? displays[0]
-
-        guard let spaces = entry["Spaces"] as? [[String: Any]] else { return nil }
+        guard let entry = displays.first(where: { ($0["Display Identifier"] as? String) == uuid })
+                  ?? (displays.count == 1 ? displays.first : nil),
+              let spaces = entry["Spaces"] as? [[String: Any]]
+        else { return nil }
         let ids = spaces.compactMap { ($0["id64"] as? NSNumber)?.uint64Value }
         guard !ids.isEmpty,
               let current = ((entry["Current Space"] as? [String: Any])?["id64"] as? NSNumber)?.uint64Value,

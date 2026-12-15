@@ -86,7 +86,7 @@ The macOS keyboard shortcuts for "move left a space" and "move right a space" us
 
 ## How it works
 
-Interspace does not change macOS. The Dock still does every space switch.
+Interspace does not change macOS. The Dock handles desktop space switches. Inside Mission Control, Interspace first requests a direct Space jump from SkyLight. If SkyLight is unavailable or rejects the request before submitting it, Interspace uses the Dock. A jump that goes unconfirmed is left alone until your next input.
 
 1. An event tap takes the system's swipe events before the Dock sees them, so the built-in animation never starts.
 2. Raw finger positions from the trackpad drive a full-screen overlay that shows pictures of your desktops.
@@ -101,7 +101,7 @@ Quit Interspace and the normal macOS behaviour is back at once.
 - **No Mac App Store, not notarized.** That is why macOS stops the downloaded app the first time, and you must allow it in Privacy & Security.
 - **A short screen freeze at launch.** macOS only draws the active space, so Interspace visits each space once behind a frozen picture to capture it. It takes about a second.
 - **A new desktop** shows your wallpaper the first time you swipe to it. Use **Capture All Spaces Again** in the menu to avoid that.
-- **Mission Control.** A swipe while Mission Control is open is not handled well.
+- **Mission Control.** Swipes and shortcuts request a direct Space jump without drawing the desktop overlay.
 - **macOS asks again for Screen Recording** from time to time. That is system policy for every app that captures the screen.
 
 ## Development

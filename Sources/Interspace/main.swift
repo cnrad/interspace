@@ -29,6 +29,8 @@ private func diagnose() {
     monitor.stop()
 
     print("Space list API: \(Spaces.isAvailable)")
+    print("SkyLight instant jump available: \(Spaces.canJumpDirectly)")
+    print("Mission Control visible: \(MissionControl.isVisible)")
     for screen in NSScreen.screens {
         let size = "\(Int(screen.frame.width))x\(Int(screen.frame.height)) @\(screen.backingScaleFactor)x"
         if let layout = Spaces.layout(for: screen) {
