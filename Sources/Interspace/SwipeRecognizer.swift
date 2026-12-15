@@ -8,7 +8,7 @@ final class SwipeRecognizer {
     var onArm: (() -> Void)?
     /// The touch ended, or became something else, before a horizontal drag started.
     var onDisarm: (() -> Void)?
-    var onBegin: (() -> Void)?
+    var onBegin: ((_ initialDX: CGFloat) -> Void)?
     var onChange: ((_ dx: CGFloat) -> Void)?
     /// `velocity` is trackpad widths per second. `cancelled` means the drag must snap back.
     var onEnd: ((_ velocity: CGFloat, _ cancelled: Bool) -> Void)?
@@ -74,7 +74,7 @@ final class SwipeRecognizer {
                 origin = centroid.x
                 lastDX = 0
                 history = [(frame.timestamp, 0)]
-                onBegin?()
+                onBegin?(dx)
             } else if abs(dy) >= Config.directionSlop {
                 state = .ignored
                 onDisarm?()
